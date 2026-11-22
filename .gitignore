@@ -21,3 +21,7 @@ results/metrics/*_predictions.parquet
 # Secrets
 .env
 .env.*
+
+# Large reliability experiment outputs
+results/reliability/metrics/reliability_quadrant_batches.csv
+results/reliability/metrics/monitoring_warning_results.csv

@@ -1,0 +1,5 @@
+held_out_family,model,threshold_method,degradation_target,monitoring_method,warning_strategy,spearman_correlation_original,spearman_correlation_repeated,absolute_difference
+Recon,RandomForest,max_f1,balanced_accuracy,margin_ks,fwr_5_percent,0.228421402178396,0.22848650973608758,6.510755769159604e-05
+Recon,RandomForest,max_f1,balanced_accuracy,margin_ks,max_warning_f1,0.228421402178396,0.22848650973608758,6.510755769159604e-05
+Recon,RandomForest,max_f1,fpr,margin_ks,fwr_5_percent,-0.07960451969073255,-0.07950149793173603,0.0001030217589965271
+Recon,RandomForest,max_f1,fpr,margin_ks,max_warning_f1,-0.07960451969073255,-0.07950149793173603,0.0001030217589965271
