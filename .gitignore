@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store
+
+# Datasets
+data/raw/
+data/processed/
+
+# Trained models
+models/
+
+# Large prediction files
+results/metrics/*_predictions.parquet
+
+# Secrets
+.env
+.env.*

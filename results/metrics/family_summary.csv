@@ -1,0 +1,9 @@
+attack_family,files,attack_types,rows,missing_values,infinite_values,duplicate_rows
+Benign,4,1,1098191,130,65,2681
+BruteForce,1,1,13064,0,0,2
+DDoS,52,12,9367300,212,156,4245345
+DoS,17,4,3461370,74,92,1252296
+Mirai,15,3,506376,56,29,2435
+Recon,5,5,690534,20,13,5993
+Spoofing,3,2,486458,46,23,30581
+Web,6,6,24829,2,1,95

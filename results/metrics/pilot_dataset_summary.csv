@@ -1,0 +1,7 @@
+file,attack_type,rows,columns,missing,infinite,duplicates
+BenignTraffic.pcap.csv,Benign_Final,362361,39,38,19,1496
+BenignTraffic1.pcap.csv,Benign_Final,295585,39,40,20,708
+BenignTraffic2.pcap.csv,Benign_Final,310413,39,36,18,397
+BenignTraffic3.pcap.csv,Benign_Final,129832,39,16,8,80
+DDoS-HTTP_Flood-.pcap.csv,DDoS-HTTP_Flood,28790,39,0,0,0
+Mirai-udpplain.pcap.csv,Mirai-udpplain,36481,39,4,2,111
