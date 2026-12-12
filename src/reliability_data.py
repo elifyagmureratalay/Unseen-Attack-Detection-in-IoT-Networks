@@ -2,28 +2,44 @@
 Data loading and leakage controls for reliability experiments.
 """
 
+from typing import TypedDict
+
 import numpy as np
 import pandas as pd
 
-from config import PROCESSED_DATA_DIR
+from src.config import PROCESSED_DATA_DIR
 
-from data_loader import (
+from src.data_loader import (
     load_experiment_data,
     remove_overlap,
     feature_hashes,
 )
 
-from reliability_config import (
+from src.reliability_config import (
     HELD_OUT_FAMILIES,
     PRIMARY_SEED,
     VALIDATION_ROLE_RATIOS,
 )
 
 
-def split_validation(validation, seed=PRIMARY_SEED):
-    """
-    Split validation into non-overlapping contiguous
-    source-row blocks within each source file.
+class ReliabilityData(TypedDict):
+    """Permitted splits, feature order and overlap removal counts."""
+
+    train: pd.DataFrame
+    validation_roles: dict[str, pd.DataFrame]
+    test: pd.DataFrame
+    features: list[str]
+    held_out_family: str
+    overlap_audit: dict[str, int | dict[str, int]]
+
+
+def split_validation(
+    validation: pd.DataFrame,
+    seed: int = PRIMARY_SEED,
+) -> dict[str, pd.DataFrame]:
+    """Assign contiguous blocks of sampled rows to roles within each file.
+
+    The seed controls whether each file is traversed in reverse row order.
     """
 
     roles = {
@@ -80,9 +96,14 @@ def split_validation(validation, seed=PRIMARY_SEED):
 
 
 def load_reliability_data(
-    held_out_family,
-    seed=PRIMARY_SEED,
-):
+    held_out_family: str,
+    seed: int = PRIMARY_SEED,
+) -> ReliabilityData:
+    """Load training data, validation roles and the all-family test pool.
+
+    Exclude the held-out family from training and validation. Check source
+    identities and feature hashes across partitions after overlap filtering.
+    """
 
     if held_out_family not in HELD_OUT_FAMILIES:
         raise ValueError(

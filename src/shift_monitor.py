@@ -1,6 +1,8 @@
 """Feature distribution shift monitoring."""
-import numpy as np
 
+import numpy as np
+from numpy.typing import ArrayLike
+from pandas import DataFrame
 from scipy.stats import ks_2samp
 
 
@@ -16,7 +18,11 @@ MONITOR_FEATURES = [
 ]
 
 
-def compute_ks_scores(reference, batch):
+def compute_ks_scores(
+    reference: DataFrame,
+    batch: DataFrame,
+) -> dict[str, float]:
+    """Compute a two-sample KS statistic for each Phase 1 feature."""
 
     scores = {}
 
@@ -34,14 +40,22 @@ def compute_ks_scores(reference, batch):
     return scores
 
 
-def aggregate_ks_score(scores):
+def aggregate_ks_score(scores: dict[str, float]) -> float:
+    """Average the per-feature KS statistics with equal weights."""
 
     return float(
         np.mean(list(scores.values()))
     )
 
 
-def select_warning_threshold(ks_scores, degraded):
+def select_warning_threshold(
+    ks_scores: ArrayLike,
+    degraded: ArrayLike,
+) -> tuple[float, str]:
+    """Return the warning F1 cutoff and selection method.
+
+    Single-class validation uses the 95th percentile of the KS scores.
+    """
 
     ks_scores = np.asarray(ks_scores)
     degraded = np.asarray(degraded, dtype=int)

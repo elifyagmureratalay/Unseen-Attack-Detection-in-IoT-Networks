@@ -1,10 +1,18 @@
+import sys
+from pathlib import Path
+from typing import Any
+
 import numpy as np
 import pandas as pd
 
-from config import RESULTS_DIR, RANDOM_SEED
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from src.config import RESULTS_DIR, RANDOM_SEED
 
 
-def main():
+def main() -> None:
+    """Assign whole files or disjoint row ranges to splits by attack type."""
 
     inventory_path = (
         RESULTS_DIR / "metrics" / "dataset_inventory.csv"
@@ -19,7 +27,10 @@ def main():
 
     manifest = []
 
-    def add_block(row, split, start, end):
+    def add_block(
+        row: dict[str, Any], split: str, start: int, end: int
+    ) -> None:
+        """Record a nonempty, half-open source row interval."""
 
         if end <= start:
             raise ValueError("Empty data block.")

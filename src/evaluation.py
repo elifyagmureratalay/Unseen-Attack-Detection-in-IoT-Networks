@@ -1,3 +1,6 @@
+"""Binary IDS metrics and validation-based threshold selection."""
+
+from numpy.typing import ArrayLike
 from sklearn.metrics import (
     precision_score,
     recall_score,
@@ -9,10 +12,14 @@ from sklearn.metrics import (
 
 
 def evaluate_predictions(
-    y_true,
-    y_pred,
-    scores=None,
-):
+    y_true: ArrayLike,
+    y_pred: ArrayLike,
+    scores: ArrayLike | None = None,
+) -> dict[str, float | int]:
+    """Return Phase 1 metrics with attacks as positives and optional ROC AUC.
+
+    Undefined precision, recall, F1 and class error rates are set to zero.
+    """
 
     tn, fp, fn, tp = confusion_matrix(
         y_true,
@@ -62,7 +69,11 @@ def evaluate_predictions(
     return metrics
 
 
-def select_threshold(y_true, scores):
+def select_threshold(
+    y_true: ArrayLike,
+    scores: ArrayLike,
+) -> tuple[float, float]:
+    """Return the first validation threshold maximizing F1 and its F1 score."""
 
     import numpy as np
 
@@ -84,11 +95,17 @@ def select_threshold(y_true, scores):
         float(f1_values[best_index]),
     )
 
+
 def select_fpr_threshold(
-    y_true,
-    scores,
-    target_fpr=0.05,
-):
+    y_true: ArrayLike,
+    scores: ArrayLike,
+    target_fpr: float = 0.05,
+) -> float:
+    """Select a threshold just above the last excluded benign score.
+
+    Compare float64 scores with >= so ties at the cutoff stay negative.
+    The FPR constraint applies only to the supplied validation set.
+    """
 
     import numpy as np
 

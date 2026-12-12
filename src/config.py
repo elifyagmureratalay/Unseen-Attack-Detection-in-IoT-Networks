@@ -67,13 +67,6 @@ ATTACK_TYPE_TO_FAMILY = {
     for attack_type in attack_types
 }
 
-METADATA_COLUMNS = [
-    "attack_type",
-    "attack_family",
-    "label",
-    "source_file",
-]
-
 SAMPLE_TARGETS = {
     "Benign": 100_000,
     "DDoS": 50_000,

@@ -1,14 +1,21 @@
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
-from config import (
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from src.config import (
     RAW_DATA_DIR,
     RESULTS_DIR,
     ATTACK_TYPE_TO_FAMILY,
 )
 
 
-def main():
+def main() -> None:
+    """Inventory CSV schemas and quality counts by file, type and family."""
 
     files = sorted(RAW_DATA_DIR.rglob("*.csv"))
 

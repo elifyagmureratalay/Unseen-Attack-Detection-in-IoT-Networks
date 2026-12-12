@@ -5,14 +5,20 @@ Importance values are calculated exclusively from
 trained models and permitted calibration data.
 """
 
+from collections.abc import Iterable
+
 import numpy as np
 import pandas as pd
+from numpy.typing import ArrayLike, NDArray
+from sklearn.ensemble import IsolationForest, RandomForestClassifier
+from xgboost import XGBClassifier
 
-from reliability_config import PRIMARY_SEED
-from train_models import get_attack_scores
+from src.reliability_config import PRIMARY_SEED
+from src.train_models import ModelArtifact, get_attack_scores
 
 
-def normalize_importance(importances):
+def normalize_importance(importances: ArrayLike) -> NDArray[np.float64]:
+    """Clip negatives to zero and assign uniform weights if all are zero."""
 
     values = np.asarray(
         importances,
@@ -43,7 +49,10 @@ def normalize_importance(importances):
 # RANDOM FOREST
 # ============================================================
 
-def random_forest_importance(model):
+def random_forest_importance(
+    model: RandomForestClassifier,
+) -> NDArray[np.float64]:
+    """Return the fitted forest's impurity importances in training order."""
 
     return np.asarray(
         model.feature_importances_,
@@ -55,7 +64,11 @@ def random_forest_importance(model):
 # XGBOOST
 # ============================================================
 
-def xgboost_importance(model, features):
+def xgboost_importance(
+    model: XGBClassifier,
+    features: Iterable[str],
+) -> NDArray[np.float64]:
+    """Read gain by name or position, assigning zero to unused features."""
 
     booster = model.get_booster()
 
@@ -82,21 +95,14 @@ def xgboost_importance(model, features):
 # ============================================================
 
 def isolation_forest_importance(
-    model,
-    calibration,
-    features,
-    seed=PRIMARY_SEED,
-    n_repeats=5,
-    max_samples=3000,
-):
-    """
-    Measure anomaly score sensitivity to feature permutation.
-
-    Uses benign calibration records only.
-
-    This is a model-sensitivity proxy rather than
-    supervised predictive feature importance.
-    """
+    model: IsolationForest,
+    calibration: pd.DataFrame,
+    features: list[str],
+    seed: int = PRIMARY_SEED,
+    n_repeats: int = 5,
+    max_samples: int = 3000,
+) -> NDArray[np.float64]:
+    """Measure mean absolute score changes after permuting benign features."""
 
     benign = calibration[
         calibration["label"] == 0
@@ -162,11 +168,15 @@ def isolation_forest_importance(
 # ============================================================
 
 def compute_feature_importance(
-    model_name,
-    artifact,
-    calibration=None,
-    seed=PRIMARY_SEED,
-):
+    model_name: str,
+    artifact: ModelArtifact,
+    calibration: pd.DataFrame | None = None,
+    seed: int = PRIMARY_SEED,
+) -> pd.DataFrame:
+    """Return raw importances and normalized weights in training order.
+
+    Isolation Forest requires benign validation records for permutation.
+    """
 
     model = artifact["model"]
     features = list(artifact["features"])

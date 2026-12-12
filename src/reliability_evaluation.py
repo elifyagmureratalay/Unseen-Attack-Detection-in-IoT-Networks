@@ -3,9 +3,8 @@ Evaluation metrics for IDS reliability monitoring experiments.
 """
 
 import numpy as np
-
+from numpy.typing import ArrayLike
 from scipy.stats import spearmanr
-
 from sklearn.metrics import (
     confusion_matrix,
     roc_auc_score,
@@ -13,7 +12,8 @@ from sklearn.metrics import (
 )
 
 
-def safe_divide(numerator, denominator):
+def safe_divide(numerator: float, denominator: float) -> float:
+    """Return NaN if a metric has a zero denominator."""
 
     if denominator == 0:
         return np.nan
@@ -26,10 +26,15 @@ def safe_divide(numerator, denominator):
 # ============================================================
 
 def compute_detection_metrics(
-    y_true,
-    y_pred,
-    scores=None,
-):
+    y_true: ArrayLike,
+    y_pred: ArrayLike,
+    scores: ArrayLike | None = None,
+) -> dict[str, float | int]:
+    """Compute batch metrics, leaving undefined quantities as NaN.
+
+    Benign-only batches have no attack F1 or balanced accuracy. Ranking
+    metrics require both classes and continuous scores.
+    """
 
     y_true = np.asarray(y_true)
     y_pred = np.asarray(y_pred)
@@ -124,9 +129,10 @@ def compute_detection_metrics(
 # ============================================================
 
 def compute_performance_loss(
-    baseline_performance,
-    current_performance,
-):
+    baseline_performance: float,
+    current_performance: float,
+) -> float:
+    """Compute the drop from baseline for a metric where higher is better."""
 
     if (
         np.isnan(baseline_performance)
@@ -140,9 +146,10 @@ def compute_performance_loss(
 
 
 def determine_degradation(
-    performance_loss,
-    margin=0.05,
-):
+    performance_loss: float,
+    margin: float = 0.05,
+) -> int | float:
+    """Flag losses at or above the margin, preserving NaN for missing loss."""
 
     if np.isnan(performance_loss):
         return np.nan
@@ -157,10 +164,14 @@ def determine_degradation(
 # ============================================================
 
 def compute_warning_metrics(
-    degraded,
-    warnings,
-    monitoring_scores=None,
-):
+    degraded: ArrayLike,
+    warnings: ArrayLike,
+    monitoring_scores: ArrayLike | None = None,
+) -> dict[str, float | int]:
+    """Evaluate finite degradation and warning pairs.
+
+    Ranking metrics additionally require finite scores for both classes.
+    """
 
     degraded = np.asarray(
         degraded,
@@ -258,9 +269,16 @@ def compute_warning_metrics(
 # ============================================================
 
 def compute_shift_loss_correlation(
-    monitoring_scores,
-    performance_losses,
-):
+    monitoring_scores: ArrayLike,
+    performance_losses: ArrayLike,
+) -> dict[str, float | int]:
+    """Correlate monitoring scores with performance loss using Spearman rho.
+
+    In Phases 2 and 3, positive rho links higher scores to a larger
+    balanced accuracy drop or FPR increase. Phase 1 uses balanced accuracy
+    directly, so negative rho indicates the same direction of degradation.
+    Constant inputs or fewer than three finite pairs yield NaN.
+    """
 
     scores = np.asarray(
         monitoring_scores,

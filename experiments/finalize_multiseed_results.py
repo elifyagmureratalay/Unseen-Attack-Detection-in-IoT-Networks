@@ -13,21 +13,21 @@ import numpy as np
 import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(ROOT_DIR))
 
-sys.path.insert(0, str(ROOT_DIR / "src"))
-
-from reliability_config import (
+from src.reliability_config import (
     RANDOM_SEEDS,
     PRIMARY_SEED,
     RELIABILITY_METRICS_DIR,
 )
 
-from multi_seed_experiment import (
+from experiments.multi_seed_experiment import (
     summarize_across_seeds,
     STATISTICAL_METRICS,
 )
 
-from monitoring_comparison import (
+from experiments.monitoring_comparison import (
     load_calibration_artifacts,
     evaluate_warning_methods,
     add_baselines,
@@ -45,7 +45,8 @@ KEYS = [
 ]
 
 
-def main():
+def main() -> None:
+    """Verify the diagnosed seed-42 mismatch before writing final tables."""
 
     diagnostic_dir = (
         RELIABILITY_METRICS_DIR

@@ -12,14 +12,15 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from numpy.typing import ArrayLike
 
 from scipy.stats import t
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(ROOT_DIR))
 
-sys.path.insert(0, str(ROOT_DIR / "src"))
-
-from reliability_config import (
+from src.reliability_config import (
     RELIABILITY_METRICS_DIR,
     RANDOM_SEEDS,
 )
@@ -60,7 +61,8 @@ CONTEXT_COLUMNS = [
 ]
 
 
-def summarize_differences(differences):
+def summarize_differences(differences: ArrayLike) -> dict[str, int | float]:
+    """Summarize finite differences with a t interval for three or more seeds."""
 
     values = np.asarray(
         differences,
@@ -142,7 +144,8 @@ def summarize_differences(differences):
     }
 
 
-def main():
+def main() -> None:
+    """Compare monitors within matched seed and evaluation contexts."""
 
     data = pd.read_csv(
         RELIABILITY_METRICS_DIR

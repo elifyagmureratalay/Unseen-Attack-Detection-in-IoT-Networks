@@ -1,8 +1,14 @@
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-from config import RESULTS_DIR
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from src.config import RESULTS_DIR
 
 
 METRICS_DIR = RESULTS_DIR / "metrics"
@@ -33,7 +39,8 @@ plt.rcParams.update({
 })
 
 
-def save_figure(fig, name):
+def save_figure(fig: plt.Figure, name: str) -> None:
+    """Save the figure as PNG and PDF, then close it."""
 
     fig.tight_layout()
 
@@ -49,7 +56,8 @@ def save_figure(fig, name):
     print(f"Saved: {name}")
 
 
-def plot_dataset_distribution():
+def plot_dataset_distribution() -> None:
+    """Compare raw and sampled record counts by traffic family."""
 
     raw = pd.read_csv(
         METRICS_DIR / "family_summary.csv"
@@ -100,7 +108,8 @@ def plot_dataset_distribution():
     save_figure(fig, "01_dataset_distribution")
 
 
-def plot_standard_detection():
+def plot_standard_detection() -> None:
+    """Compare the three models on the standard detection test set."""
 
     df = pd.read_csv(
         METRICS_DIR / "standard_detection_results.csv"
@@ -148,7 +157,8 @@ def plot_standard_detection():
     save_figure(fig, "02_standard_detection")
 
 
-def plot_known_vs_unseen():
+def plot_known_vs_unseen() -> None:
+    """Plot known and held-out recall on matched test records."""
 
     df = pd.read_csv(
         METRICS_DIR
@@ -210,7 +220,8 @@ def plot_known_vs_unseen():
     save_figure(fig, "03_known_vs_unseen")
 
 
-def plot_ks_relationship():
+def plot_ks_relationship() -> None:
+    """Plot extended KS scores against batch balanced accuracy."""
 
     df = pd.read_csv(
         METRICS_DIR / "ks_extended_batches.csv"
@@ -289,7 +300,8 @@ def plot_ks_relationship():
     save_figure(fig, "04_ks_performance_relationship")
 
 
-def plot_warning_performance():
+def plot_warning_performance() -> None:
+    """Compare warning metrics for the extended KS experiment."""
 
     df = pd.read_csv(
         METRICS_DIR / "ks_extended_results.csv"
@@ -361,7 +373,8 @@ def plot_warning_performance():
     save_figure(fig, "05_warning_performance")
 
 
-def plot_low_fpr_comparison():
+def plot_low_fpr_comparison() -> None:
+    """Compare unseen recall at the two validation-selected thresholds."""
 
     df = pd.read_csv(
         METRICS_DIR / "low_fpr_results.csv"
@@ -424,7 +437,8 @@ def plot_low_fpr_comparison():
     save_figure(fig, "06_low_fpr_recall")
 
 
-def plot_validation_test_fpr():
+def plot_validation_test_fpr() -> None:
+    """Compare validation and test false positive rates at the 5% target."""
 
     df = pd.read_csv(
         METRICS_DIR / "low_fpr_results.csv"
@@ -485,7 +499,8 @@ def plot_validation_test_fpr():
     save_figure(fig, "07_validation_test_fpr")
 
 
-def main():
+def main() -> None:
+    """Generate figures 01 through 07 from saved Phase 1 metrics."""
 
     plot_dataset_distribution()
     plot_standard_detection()

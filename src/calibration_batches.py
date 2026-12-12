@@ -7,13 +7,13 @@ Held-out attack families are strictly excluded.
 import numpy as np
 import pandas as pd
 
-from reliability_config import (
+from src.reliability_config import (
     BATCH_SIZE,
     PRIMARY_SEED,
     ATTACK_PREVALENCE_LEVELS,
 )
 
-from batch_generator import make_traffic_batches
+from src.batch_generator import TrafficBatch, make_traffic_batches
 
 
 CALIBRATION_BATCHES_PER_FAMILY = 2
@@ -22,11 +22,16 @@ BASELINE_PREVALENCE = 0.30
 
 
 def make_calibration_batches(
-    validation,
-    held_out_family,
-    prevalence,
-    seed=PRIMARY_SEED,
-):
+    validation: pd.DataFrame,
+    held_out_family: str,
+    prevalence: float,
+    seed: int = PRIMARY_SEED,
+) -> list[TrafficBatch]:
+    """Sample disjoint validation batches at one attack prevalence.
+
+    Reject any held-out family rows. At zero prevalence the benign pool
+    limits the batch count. Otherwise each batch contains one known family.
+    """
 
     if held_out_family in set(
         validation["attack_family"]
@@ -179,10 +184,11 @@ def make_calibration_batches(
 
 
 def make_monitor_calibration_batches(
-    validation,
-    held_out_family,
-    seed=PRIMARY_SEED,
-):
+    validation: pd.DataFrame,
+    held_out_family: str,
+    seed: int = PRIMARY_SEED,
+) -> list[TrafficBatch]:
+    """Build calibration batches, allowing row reuse across prevalences."""
 
     batches = []
 
@@ -201,10 +207,11 @@ def make_monitor_calibration_batches(
 
 
 def make_baseline_batches(
-    validation,
-    held_out_family,
-    seed=PRIMARY_SEED,
-):
+    validation: pd.DataFrame,
+    held_out_family: str,
+    seed: int = PRIMARY_SEED,
+) -> list[TrafficBatch]:
+    """Sample reference batches at the fixed baseline prevalence."""
 
     return make_calibration_batches(
         validation=validation,

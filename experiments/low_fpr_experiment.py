@@ -5,13 +5,14 @@ import joblib
 import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT_DIR / "src"))
+if not __package__:
+    sys.path.insert(0, str(ROOT_DIR))
 
-from config import RESULTS_DIR
-from data_loader import load_experiment_data
-from train_models import get_attack_scores
+from src.config import RESULTS_DIR
+from src.data_loader import load_experiment_data
+from src.train_models import get_attack_scores
 
-from evaluation import (
+from src.evaluation import (
     evaluate_predictions,
     select_fpr_threshold,
 )
@@ -33,7 +34,8 @@ EXPERIMENTS = [
 TARGET_FPR = 0.05
 
 
-def main():
+def main() -> None:
+    """Reevaluate saved detectors at the validation FPR constraint."""
 
     results = []
     family_results = []

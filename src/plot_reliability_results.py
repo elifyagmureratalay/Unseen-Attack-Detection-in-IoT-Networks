@@ -2,11 +2,17 @@
 Academic figures for extended IDS reliability experiments.
 """
 
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-from reliability_config import (
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from src.reliability_config import (
     RELIABILITY_METRICS_DIR,
     RELIABILITY_FIGURES_DIR,
 )
@@ -68,14 +74,16 @@ plt.rcParams.update({
 })
 
 
-def read_results(filename):
+def read_results(filename: str) -> pd.DataFrame:
+    """Read a CSV from the reliability metrics directory."""
 
     return pd.read_csv(
         RELIABILITY_METRICS_DIR / filename
     )
 
 
-def save_figure(fig, name):
+def save_figure(fig: plt.Figure, name: str) -> None:
+    """Save the reliability figure as PNG and PDF, then close it."""
 
     RELIABILITY_FIGURES_DIR.mkdir(
         parents=True,
@@ -96,7 +104,8 @@ def save_figure(fig, name):
     print("Saved:", name)
 
 
-def primary_monitoring_subset(df):
+def primary_monitoring_subset(df: pd.DataFrame) -> pd.DataFrame:
+    """Select balanced accuracy loss, 5% IDS FPR and maximum warning F1."""
 
     return df[
         (
@@ -118,7 +127,8 @@ def primary_monitoring_subset(df):
 # FIGURE 08: PREVALENCE VS PERFORMANCE
 # ============================================================
 
-def plot_prevalence_performance():
+def plot_prevalence_performance() -> None:
+    """Plot pooled F1 and balanced accuracy at positive attack prevalences."""
 
     df = read_results(
         "prevalence_summary.csv"
@@ -192,7 +202,8 @@ def plot_prevalence_performance():
 # FIGURE 09: UNSEEN RECALL
 # ============================================================
 
-def plot_unseen_recall():
+def plot_unseen_recall() -> None:
+    """Compare pooled unseen recall at 10% prevalence and a 5% FPR target."""
 
     df = read_results(
         "prevalence_summary.csv"
@@ -244,7 +255,10 @@ def plot_unseen_recall():
 # HEATMAP UTILITIES
 # ============================================================
 
-def monitoring_matrix(df, metric):
+def monitoring_matrix(
+    df: pd.DataFrame, metric: str
+) -> tuple[np.ndarray, list[str]]:
+    """Align a metric by family, model and monitor and return row labels."""
 
     contexts = [
         (family, model)
@@ -279,12 +293,13 @@ def monitoring_matrix(df, metric):
 
 
 def plot_heatmap(
-    matrix,
-    labels,
-    colorbar_label,
-    filename,
-    cmap,
-):
+    matrix: np.ndarray,
+    labels: list[str],
+    colorbar_label: str,
+    filename: str,
+    cmap: str,
+) -> None:
+    """Plot a unit-scale metric matrix, marking undefined entries as N/A."""
 
     fig, ax = plt.subplots(
         figsize=(10, 5),
@@ -356,7 +371,8 @@ def plot_heatmap(
 # FIGURES 10 AND 11: MONITORING HEATMAPS
 # ============================================================
 
-def plot_monitoring_heatmaps():
+def plot_monitoring_heatmaps() -> None:
+    """Plot mean warning AUROC and false warning rates across seeds."""
 
     df = primary_monitoring_subset(
         read_results(
@@ -395,7 +411,8 @@ def plot_monitoring_heatmaps():
 # FIGURE 12: RELIABILITY QUADRANTS
 # ============================================================
 
-def plot_reliability_quadrants():
+def plot_reliability_quadrants() -> None:
+    """Show the four batch outcomes for XGBoost with Web held out."""
 
     df = primary_monitoring_subset(
         read_results(
@@ -467,7 +484,8 @@ def plot_reliability_quadrants():
 # FIGURE 13: MULTI-SEED VARIABILITY
 # ============================================================
 
-def plot_multiseed_variability():
+def plot_multiseed_variability() -> None:
+    """Plot mean warning AUROC with standard deviations across seeds."""
 
     df = primary_monitoring_subset(
         read_results(
@@ -554,7 +572,8 @@ def plot_multiseed_variability():
 # FIGURE 14: PAIRED HYBRID COMPARISON
 # ============================================================
 
-def plot_paired_comparison():
+def plot_paired_comparison() -> None:
+    """Plot paired AUROC differences between hybrid and mean KS monitors."""
 
     df = primary_monitoring_subset(
         read_results(
@@ -637,7 +656,8 @@ def plot_paired_comparison():
 # FIGURE 15: DEGRADATION BY CONDITION
 # ============================================================
 
-def plot_degradation_conditions():
+def plot_degradation_conditions() -> None:
+    """Compare degraded batch proportions by traffic condition across seeds."""
 
     df = primary_monitoring_subset(
         read_results(
@@ -734,7 +754,8 @@ def plot_degradation_conditions():
     )
 
 
-def main():
+def main() -> None:
+    """Generate figures 08 through 15 from saved reliability metrics."""
 
     print("\nGENERATING RELIABILITY FIGURES\n")
 

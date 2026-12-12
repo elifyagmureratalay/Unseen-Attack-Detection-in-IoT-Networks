@@ -2,32 +2,49 @@
 Reproducible traffic batch generation for IDS reliability experiments.
 """
 
+from collections.abc import Iterable
+from typing import NotRequired, TypedDict
+
 import numpy as np
 import pandas as pd
 
-from reliability_config import (
+from src.reliability_config import (
     BATCH_SIZE,
     BATCHES_PER_SCENARIO,
     PRIMARY_SEED,
 )
 
 
+class TrafficBatch(TypedDict):
+    """Sampled traffic and its requested and realized composition."""
+
+    batch_id: str
+    held_out_family: str
+    condition: str
+    seed: int
+    prevalence: float
+    actual_prevalence: float
+    batch_size: int
+    benign_count: int
+    known_attack_count: int
+    unseen_attack_count: int
+    data: pd.DataFrame
+    calibration_family: NotRequired[str]
+
+
 def make_traffic_batches(
-    df,
-    held_out_family,
-    prevalence,
-    condition="unseen",
-    batch_size=BATCH_SIZE,
-    n_batches=BATCHES_PER_SCENARIO,
-    seed=PRIMARY_SEED,
-):
-    """
-    Generate controlled traffic batches.
+    df: pd.DataFrame,
+    held_out_family: str,
+    prevalence: float,
+    condition: str = "unseen",
+    batch_size: int = BATCH_SIZE,
+    n_batches: int = BATCHES_PER_SCENARIO,
+    seed: int = PRIMARY_SEED,
+) -> list[TrafficBatch]:
+    """Sample without replacement within one scenario and seed.
 
-    Sampling is performed without replacement within
-    each scenario and seed.
-
-    Reuse across different scenarios and seeds is allowed.
+    Other scenarios or seeds may reuse rows. Mixed batches assign an odd
+    attack sample to the held-out family. Insufficient pools raise ValueError.
     """
 
     if not 0 <= prevalence <= 1:
@@ -80,7 +97,7 @@ def make_traffic_batches(
     # Randomize each pool reproducibly
     # --------------------------------------------------------
 
-    def shuffle_pool(pool):
+    def shuffle_pool(pool: pd.DataFrame) -> pd.DataFrame:
 
         return pool.iloc[
             rng.permutation(len(pool))
@@ -183,10 +200,8 @@ def make_traffic_batches(
     return batches
 
 
-def validate_batches(batches):
-    """
-    Verify batch composition and source-row uniqueness.
-    """
+def validate_batches(batches: Iterable[TrafficBatch]) -> bool:
+    """Assert batch composition and source-row uniqueness within a scenario."""
 
     seen_ids = set()
 
@@ -236,7 +251,8 @@ def validate_batches(batches):
     return True
 
 
-def summarize_batches(batches):
+def summarize_batches(batches: Iterable[TrafficBatch]) -> pd.DataFrame:
+    """Collect one metadata row per batch without the sampled records."""
 
     return pd.DataFrame([
         {

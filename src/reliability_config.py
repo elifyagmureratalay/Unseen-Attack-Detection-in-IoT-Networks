@@ -4,7 +4,7 @@ Configuration for the extended IDS reliability monitoring experiments.
 All experimental parameters must be fixed before test evaluation.
 """
 
-from config import ROOT_DIR, RANDOM_SEED
+from src.config import ROOT_DIR, RANDOM_SEED
 
 
 # ============================================================

@@ -13,10 +13,10 @@ import numpy as np
 import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(ROOT_DIR))
 
-sys.path.insert(0, str(ROOT_DIR / "src"))
-
-from reliability_config import (
+from src.reliability_config import (
     HELD_OUT_FAMILIES,
     MODEL_NAMES,
     PRIMARY_SEED,
@@ -26,30 +26,35 @@ from reliability_config import (
     RELIABILITY_METRICS_DIR,
 )
 
-from reliability_data import load_reliability_data
+from src.reliability_data import load_reliability_data
+from src.train_models import ModelArtifact
 
-from batch_generator import make_traffic_batches
+from src.batch_generator import TrafficBatch, make_traffic_batches
 
-from model_aware_monitoring import (
+from experiments.model_aware_monitoring import (
+    PreparedBatch,
     make_training_reference,
     prepare_batch_shift_scores,
     evaluate_model_batches,
 )
 
-from prediction_hybrid_calibration import (
+from experiments.prediction_hybrid_calibration import (
     evaluate_prediction_batches,
 )
 
-from hybrid_monitor import compute_hybrid_scores
+from src.hybrid_monitor import HybridMonitor, compute_hybrid_scores
 
-from monitoring_calibration import (
+from src.monitoring_calibration import (
     assign_degradation_labels,
 )
 
-from reliability_evaluation import (
+from src.reliability_evaluation import (
     compute_warning_metrics,
     compute_shift_loss_correlation,
 )
+
+
+HybridArtifacts = dict[tuple[str, str, str], HybridMonitor]
 
 
 # ============================================================
@@ -57,10 +62,11 @@ from reliability_evaluation import (
 # ============================================================
 
 def make_test_scenarios(
-    test,
-    family,
-    seed=PRIMARY_SEED,
-):
+    test: pd.DataFrame,
+    family: str,
+    seed: int = PRIMARY_SEED,
+) -> list[TrafficBatch]:
+    """Generate benign-only and attack-containing batches for one seed."""
 
     batches = []
 
@@ -106,7 +112,10 @@ def make_test_scenarios(
 # LOAD FROZEN CALIBRATION ARTIFACTS
 # ============================================================
 
-def load_calibration_artifacts():
+def load_calibration_artifacts() -> tuple[
+    pd.DataFrame, pd.DataFrame, pd.DataFrame, HybridArtifacts
+]:
+    """Load the frozen cutoffs, weights, calibration rows and normalizers."""
 
     feature_thresholds = pd.read_csv(
         RELIABILITY_CALIBRATION_DIR
@@ -164,10 +173,11 @@ def load_calibration_artifacts():
 # ============================================================
 
 def get_frozen_ids_thresholds(
-    calibration_batches,
-    family,
-    model_name,
-):
+    calibration_batches: pd.DataFrame,
+    family: str,
+    model_name: str,
+) -> dict[str, float]:
+    """Require one IDS cutoff per policy for the selected family and model."""
 
     subset = calibration_batches[
         (
@@ -209,16 +219,17 @@ def get_frozen_ids_thresholds(
 # ============================================================
 
 def evaluate_test_batches(
-    prepared_batches,
-    original_batches,
-    reference,
-    family,
-    model_name,
-    artifact,
-    ids_thresholds,
-    importance,
-    hybrid_artifacts,
-):
+    prepared_batches: list[PreparedBatch],
+    original_batches: list[TrafficBatch],
+    reference: pd.DataFrame,
+    family: str,
+    model_name: str,
+    artifact: ModelArtifact,
+    ids_thresholds: dict[str, float],
+    importance: pd.DataFrame,
+    hybrid_artifacts: HybridArtifacts,
+) -> pd.DataFrame:
+    """Join shifts by batch and policy before applying frozen normalizers."""
 
     feature_df = evaluate_model_batches(
         batches=prepared_batches,
@@ -290,9 +301,10 @@ def evaluate_test_batches(
 # ============================================================
 
 def label_test_performance(
-    test_results,
-    calibration_thresholds,
-):
+    test_results: pd.DataFrame,
+    calibration_thresholds: pd.DataFrame,
+) -> pd.DataFrame:
+    """Compute loss labels from the validation baselines for each IDS policy."""
 
     groups = []
 
@@ -340,9 +352,10 @@ def label_test_performance(
 # ============================================================
 
 def evaluate_warning_methods(
-    test_results,
-    calibration_thresholds,
-):
+    test_results: pd.DataFrame,
+    calibration_thresholds: pd.DataFrame,
+) -> pd.DataFrame:
+    """Apply each warning cutoff only where its target is defined."""
 
     rows = []
 
@@ -427,7 +440,8 @@ def evaluate_warning_methods(
 # ALWAYS / NEVER WARNING BASELINES
 # ============================================================
 
-def add_baselines(warning_results):
+def add_baselines(warning_results: pd.DataFrame) -> pd.DataFrame:
+    """Add one always-warning and one never-warning decision per case."""
 
     key_columns = [
         "held_out_family",
@@ -471,9 +485,10 @@ def add_baselines(warning_results):
 # ============================================================
 
 def summarize_monitoring(
-    warning_results,
-    scope_columns=None,
-):
+    warning_results: pd.DataFrame,
+    scope_columns: list[str] | None = None,
+) -> pd.DataFrame:
+    """Aggregate warning quality and score correlations by evaluation group."""
 
     base_columns = [
         "held_out_family",
@@ -507,6 +522,8 @@ def summarize_monitoring(
             ),
         )
 
+        # Phases 2 and 3 correlate scores with loss. A positive
+        # correlation links larger shifts to greater degradation.
         correlation = (
             compute_shift_loss_correlation(
                 group["monitoring_score"],
@@ -530,7 +547,8 @@ def summarize_monitoring(
 # MAIN
 # ============================================================
 
-def main():
+def main() -> None:
+    """Apply frozen monitors to the primary seed and summarize warnings."""
 
     (
         frozen_thresholds,

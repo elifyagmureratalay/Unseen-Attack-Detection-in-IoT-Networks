@@ -5,11 +5,14 @@ Uses model output distributions without access
 to the ground-truth labels of incoming traffic.
 """
 
-import numpy as np
+from typing import TypedDict
 
+import numpy as np
+from numpy.typing import ArrayLike, NDArray
+from pandas import DataFrame
 from scipy.stats import ks_2samp
 
-from train_models import get_attack_scores
+from src.train_models import ModelArtifact, get_attack_scores
 
 
 SUPERVISED_MODELS = [
@@ -18,11 +21,17 @@ SUPERVISED_MODELS = [
 ]
 
 
-# ============================================================
-# SCORE VALIDATION
-# ============================================================
+class PredictionSignals(TypedDict):
+    """Per-record outputs with confidence only for supervised classifiers."""
 
-def validate_scores(scores):
+    score: NDArray[np.float64]
+    decision_margin: NDArray[np.float64]
+    prediction: NDArray[np.int_]
+    confidence: NDArray[np.float64] | None
+
+
+def validate_scores(scores: ArrayLike) -> NDArray[np.float64]:
+    """Convert scores to a nonempty vector of finite floating-point values."""
 
     scores = np.asarray(
         scores,
@@ -46,9 +55,10 @@ def validate_scores(scores):
 # ============================================================
 
 def compute_score_ks(
-    reference_scores,
-    batch_scores,
-):
+    reference_scores: ArrayLike,
+    batch_scores: ArrayLike,
+) -> float:
+    """Return the two-sample KS statistic for model score distributions."""
 
     reference_scores = validate_scores(
         reference_scores
@@ -70,7 +80,8 @@ def compute_score_ks(
 # SUPERVISED MODEL CONFIDENCE
 # ============================================================
 
-def compute_prediction_confidence(scores):
+def compute_prediction_confidence(scores: ArrayLike) -> NDArray[np.float64]:
+    """Return the larger class probability for each binary prediction."""
 
     scores = validate_scores(scores)
 
@@ -92,9 +103,10 @@ def compute_prediction_confidence(scores):
 # ============================================================
 
 def compute_decision_margin(
-    scores,
-    threshold,
-):
+    scores: ArrayLike,
+    threshold: float,
+) -> NDArray[np.float64]:
+    """Measure each score's absolute distance from the IDS threshold."""
 
     scores = validate_scores(scores)
 
@@ -111,11 +123,12 @@ def compute_decision_margin(
 # ============================================================
 
 def extract_prediction_signals(
-    model_name,
-    artifact,
-    data,
-    threshold,
-):
+    model_name: str,
+    artifact: ModelArtifact,
+    data: DataFrame,
+    threshold: float,
+) -> PredictionSignals:
+    """Compute unlabeled monitoring signals using the frozen IDS threshold."""
 
     scores = get_attack_scores(
         model_name,
@@ -166,9 +179,10 @@ def extract_prediction_signals(
 # ============================================================
 
 def compute_prediction_shift(
-    reference_signals,
-    batch_signals,
-):
+    reference_signals: PredictionSignals,
+    batch_signals: PredictionSignals,
+) -> dict[str, float]:
+    """Compare output distributions and predicted attack rates."""
 
     prediction_ks = compute_score_ks(
         reference_signals["score"],

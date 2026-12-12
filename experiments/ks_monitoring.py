@@ -1,24 +1,27 @@
-"""Kolmogorov–Smirnov distribution shift experiment."""
+"""Kolmogorov-Smirnov distribution shift experiment."""
 
 import sys
 from pathlib import Path
+from typing import TypedDict
 
 import joblib
 import numpy as np
 import pandas as pd
+from numpy.typing import ArrayLike
 
 from scipy.stats import spearmanr
 from sklearn.metrics import confusion_matrix
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT_DIR / "src"))
+if not __package__:
+    sys.path.insert(0, str(ROOT_DIR))
 
-from config import RESULTS_DIR, RANDOM_SEED
-from data_loader import load_experiment_data
-from train_models import get_attack_scores
-from evaluation import evaluate_predictions
+from src.config import RESULTS_DIR, RANDOM_SEED
+from src.data_loader import load_experiment_data
+from src.train_models import ModelArtifact, get_attack_scores
+from src.evaluation import evaluate_predictions
 
-from shift_monitor import (
+from src.shift_monitor import (
     compute_ks_scores,
     aggregate_ks_score,
     select_warning_threshold,
@@ -39,7 +42,22 @@ ATTACK_PER_BATCH = 150
 DEGRADATION_MARGIN = 0.05
 
 
-def make_reference(train):
+class PhaseOneBatch(TypedDict):
+    """Traffic for one attack family at a fixed prevalence."""
+
+    batch_id: str
+    batch_family: str
+    data: pd.DataFrame
+
+
+class ThresholdArtifact(ModelArtifact):
+    """A fitted detector with its Phase 1 validation cutoff."""
+
+    threshold: float
+
+
+def make_reference(train: pd.DataFrame) -> pd.DataFrame:
+    """Sample 7,000 benign rows and 3,000 known attacks from training."""
 
     benign = train[train["label"] == 0]
     attack = train[train["label"] == 1]
@@ -56,7 +74,12 @@ def make_reference(train):
     ], ignore_index=True)
 
 
-def make_batches(df, families, batches_per_family):
+def make_batches(
+    df: pd.DataFrame,
+    families: list[str],
+    batches_per_family: int | dict[str, int],
+) -> list[PhaseOneBatch]:
+    """Form disjoint batches, stopping when either traffic pool runs out."""
 
     rng = np.random.default_rng(RANDOM_SEED)
 
@@ -81,9 +104,9 @@ def make_batches(df, families, batches_per_family):
         ].reset_index(drop=True)
 
         if isinstance(batches_per_family, dict):
-             n_batches = batches_per_family[family]
+            n_batches = batches_per_family[family]
         else:
-             n_batches = batches_per_family
+            n_batches = batches_per_family
 
         for i in range(n_batches):
 
@@ -117,11 +140,12 @@ def make_batches(df, families, batches_per_family):
 
 
 def evaluate_batches(
-    batches,
-    reference,
-    name,
-    artifact,
-):
+    batches: list[PhaseOneBatch],
+    reference: pd.DataFrame,
+    name: str,
+    artifact: ThresholdArtifact,
+) -> pd.DataFrame:
+    """Pair feature shifts with detection metrics for one fitted model."""
 
     rows = []
 
@@ -176,7 +200,8 @@ def evaluate_batches(
     return pd.DataFrame(rows)
 
 
-def safe_divide(numerator, denominator):
+def safe_divide(numerator: float, denominator: float) -> float:
+    """Return NaN when the conditional rate has no denominator."""
 
     return (
         numerator / denominator
@@ -184,7 +209,11 @@ def safe_divide(numerator, denominator):
     )
 
 
-def warning_metrics(degraded, warnings):
+def warning_metrics(
+    degraded: ArrayLike,
+    warnings: ArrayLike,
+) -> dict[str, float | int]:
+    """Treat degraded batches as positives when assessing warnings."""
 
     tn, fp, fn, tp = confusion_matrix(
         degraded,
@@ -203,7 +232,8 @@ def warning_metrics(degraded, warnings):
     }
 
 
-def main():
+def main() -> None:
+    """Calibrate warnings on validation batches and score each held-out family."""
 
     all_batches = []
     summary = []
@@ -308,6 +338,8 @@ def main():
                 >= warning_threshold
             ).astype(int)
 
+            # Phase 1 correlates KS with balanced accuracy. A negative
+            # correlation links larger shifts to poorer detection.
             correlation, pvalue = spearmanr(
                 test_df["ks_score"],
                 test_df["balanced_accuracy"],

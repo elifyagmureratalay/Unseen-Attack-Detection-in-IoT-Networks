@@ -1,7 +1,14 @@
+import sys
+from pathlib import Path
+from typing import Any, TypeVar
+
 import numpy as np
 import pandas as pd
 
-from config import (
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from src.config import (
     RAW_DATA_DIR,
     PROCESSED_DATA_DIR,
     RESULTS_DIR,
@@ -11,11 +18,13 @@ from config import (
 )
 
 
-def allocate_samples(capacities, target):
-    """
-    Distribute samples across attack types
-    without exceeding available capacities.
-    """
+_Key = TypeVar("_Key", str, int)
+
+
+def allocate_samples(
+    capacities: dict[_Key, int], target: int
+) -> dict[_Key, int]:
+    """Share a target across types or blocks, respecting each capacity."""
 
     allocations = {
         key: 0 for key in capacities
@@ -52,7 +61,12 @@ def allocate_samples(capacities, target):
     return allocations
 
 
-def load_block(row):
+def load_block(row: dict[str, Any]) -> tuple[pd.DataFrame, list[str]]:
+    """Clean a manifest block and return its rows and feature names.
+
+    Source row IDs retain the original zero-based CSV record positions
+    after nonfinite rows and duplicate feature vectors are removed.
+    """
 
     file_path = RAW_DATA_DIR / row["source_file"]
 
@@ -73,12 +87,8 @@ def load_block(row):
         inplace=True,
     )
 
-    df.dropna(inplace=True)
-
-    df.drop_duplicates(
-        subset=feature_columns,
-        inplace=True,
-    )
+    df = df.dropna()
+    df = df.drop_duplicates(subset=feature_columns)
 
     df["source_row"] = df.index
     df["source_file"] = row["source_file"]
@@ -91,7 +101,8 @@ def load_block(row):
     return df, feature_columns
 
 
-def main():
+def main() -> None:
+    """Sample manifest blocks and write Parquet splits and family counts."""
 
     manifest_path = (
         RESULTS_DIR / "metrics"
@@ -198,10 +209,7 @@ def main():
                     ignore_index=True,
                 )
 
-                type_df.drop_duplicates(
-                    subset=reference_features,
-                    inplace=True,
-                )
+                type_df = type_df.drop_duplicates(subset=reference_features)
 
                 family_parts.append(type_df)
 

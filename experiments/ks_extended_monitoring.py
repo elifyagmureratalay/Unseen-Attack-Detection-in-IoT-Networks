@@ -7,16 +7,17 @@ import pandas as pd
 from scipy.stats import spearmanr
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT_DIR / "src"))
+if not __package__:
+    sys.path.insert(0, str(ROOT_DIR))
 
-from config import PROCESSED_DATA_DIR, RESULTS_DIR
+from src.config import PROCESSED_DATA_DIR, RESULTS_DIR
 
-from data_loader import (
+from src.data_loader import (
     load_experiment_data,
     remove_overlap,
 )
 
-from ks_monitoring import (
+from experiments.ks_monitoring import (
     make_reference,
     make_batches,
     evaluate_batches,
@@ -26,7 +27,8 @@ from ks_monitoring import (
 )
 
 
-def main():
+def main() -> None:
+    """Apply the frozen Phase 1 cutoffs to known and unseen test batches."""
 
     output_dir = RESULTS_DIR / "metrics"
 
@@ -158,6 +160,8 @@ def main():
                 batch_df["warning"],
             )
 
+            # As in the primary Phase 1 study, a negative KS correlation
+            # with balanced accuracy links larger shifts to degradation.
             correlation, pvalue = spearmanr(
                 batch_df["ks_score"],
                 batch_df["balanced_accuracy"],

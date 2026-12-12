@@ -1,13 +1,26 @@
+from typing import TypedDict
+
 import pandas as pd
 
-from config import (
+from src.config import (
     PROCESSED_DATA_DIR,
     METADATA_COLUMNS,
     ATTACK_FAMILIES,
 )
 
 
-def get_feature_columns(df):
+class ExperimentData(TypedDict):
+    """Filtered experiment splits, model inputs and overlap removal counts."""
+
+    train: pd.DataFrame
+    validation: pd.DataFrame
+    test: pd.DataFrame
+    features: list[str]
+    overlap_audit: dict[str, int]
+
+
+def get_feature_columns(df: pd.DataFrame) -> list[str]:
+    """Return model inputs in source order, excluding labels and provenance."""
 
     return [
         col for col in df.columns
@@ -15,7 +28,8 @@ def get_feature_columns(df):
     ]
 
 
-def feature_hashes(df, features):
+def feature_hashes(df: pd.DataFrame, features: list[str]) -> pd.Series:
+    """Hash float64 feature vectors independently of row IDs and labels."""
 
     return pd.util.hash_pandas_object(
         df[features].astype("float64"),
@@ -23,7 +37,10 @@ def feature_hashes(df, features):
     )
 
 
-def remove_overlap(reference, target, features):
+def remove_overlap(
+    reference: pd.DataFrame, target: pd.DataFrame, features: list[str]
+) -> tuple[pd.DataFrame, int]:
+    """Filter reference hash matches and return rows and removal count."""
 
     reference_hashes = set(
         feature_hashes(reference, features)
@@ -46,7 +63,13 @@ def remove_overlap(reference, target, features):
     return filtered, removed
 
 
-def load_experiment_data(held_out_family=None):
+def load_experiment_data(held_out_family: str | None = None) -> ExperimentData:
+    """Load splits and remove feature overlap with earlier splits.
+
+    A held-out attack family is excluded from training and validation.
+    Its test set contains only that family and benign traffic. Test rows
+    are checked against both training and retained validation rows.
+    """
 
     train = pd.read_parquet(
         PROCESSED_DATA_DIR / "train.parquet"

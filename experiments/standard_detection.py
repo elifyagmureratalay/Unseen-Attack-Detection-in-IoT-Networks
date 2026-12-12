@@ -6,26 +6,27 @@ import joblib
 import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(ROOT_DIR))
 
-sys.path.insert(0, str(ROOT_DIR / "src"))
+from src.config import RESULTS_DIR
 
-from config import RESULTS_DIR
+from src.data_loader import load_experiment_data
 
-from data_loader import load_experiment_data
-
-from train_models import (
+from src.train_models import (
     create_models,
     fit_model,
     get_attack_scores,
 )
 
-from evaluation import (
+from src.evaluation import (
     evaluate_predictions,
     select_threshold,
 )
 
 
-def main():
+def main() -> None:
+    """Train and evaluate all three detectors with every family represented."""
 
     print("STANDARD DETECTION EXPERIMENT")
 

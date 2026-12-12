@@ -5,12 +5,13 @@ Supports legacy Mean KS, all-feature Mean KS,
 Max KS and model-aware Weighted KS.
 """
 
+from collections.abc import Iterable
+
 import numpy as np
 import pandas as pd
-
 from scipy.stats import ks_2samp
 
-from shift_monitor import MONITOR_FEATURES
+from src.shift_monitor import MONITOR_FEATURES
 
 
 # ============================================================
@@ -18,10 +19,14 @@ from shift_monitor import MONITOR_FEATURES
 # ============================================================
 
 def compute_feature_ks(
-    reference,
-    batch,
-    features,
-):
+    reference: pd.DataFrame,
+    batch: pd.DataFrame,
+    features: Iterable[str],
+) -> pd.Series:
+    """Compare two nonempty samples feature by feature using KS statistics.
+
+    Reject duplicate or missing feature names and non-finite observations.
+    """
 
     features = list(features)
 
@@ -90,7 +95,8 @@ def compute_feature_ks(
 # MEAN KS
 # ============================================================
 
-def compute_mean_ks(feature_scores):
+def compute_mean_ks(feature_scores: pd.Series) -> float:
+    """Average the KS statistics across all supplied features."""
 
     return float(
         feature_scores.mean()
@@ -101,7 +107,8 @@ def compute_mean_ks(feature_scores):
 # MAX KS
 # ============================================================
 
-def compute_max_ks(feature_scores):
+def compute_max_ks(feature_scores: pd.Series) -> float:
+    """Return the largest individual feature shift."""
 
     return float(
         feature_scores.max()
@@ -112,7 +119,8 @@ def compute_max_ks(feature_scores):
 # LEGACY MEAN KS
 # ============================================================
 
-def compute_legacy_mean_ks(feature_scores):
+def compute_legacy_mean_ks(feature_scores: pd.Series) -> float:
+    """Average the KS statistics over the eight Phase 1 features only."""
 
     missing = set(
         MONITOR_FEATURES
@@ -135,9 +143,13 @@ def compute_legacy_mean_ks(feature_scores):
 # ============================================================
 
 def compute_weighted_ks(
-    feature_scores,
-    importance,
-):
+    feature_scores: pd.Series,
+    importance: pd.DataFrame,
+) -> float:
+    """Align weights by feature name before computing the weighted KS mean.
+
+    The weights must be finite, nonnegative and sum to one.
+    """
 
     if importance["feature"].duplicated().any():
         raise ValueError(
@@ -185,9 +197,10 @@ def compute_weighted_ks(
 # ============================================================
 
 def aggregate_shift_scores(
-    feature_scores,
-    importance,
-):
+    feature_scores: pd.Series,
+    importance: pd.DataFrame,
+) -> dict[str, float | str]:
+    """Return four KS summaries and the feature with the largest shift."""
 
     result = {
         "legacy_mean_ks": (
@@ -241,11 +254,12 @@ def aggregate_shift_scores(
 
 
 def compute_distribution_shift(
-    reference,
-    batch,
-    features,
-    importance,
-):
+    reference: pd.DataFrame,
+    batch: pd.DataFrame,
+    features: Iterable[str],
+    importance: pd.DataFrame,
+) -> dict[str, pd.Series | dict[str, float | str]]:
+    """Return the per-feature KS statistics together with their summaries."""
 
     feature_scores = compute_feature_ks(
         reference,

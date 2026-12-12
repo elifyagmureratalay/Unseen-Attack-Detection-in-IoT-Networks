@@ -1,14 +1,21 @@
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
-from config import (
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from src.config import (
     PROCESSED_DATA_DIR,
     RESULTS_DIR,
     METADATA_COLUMNS,
 )
 
 
-def feature_hashes(df, feature_columns):
+def feature_hashes(df: pd.DataFrame, feature_columns: list[str]) -> pd.Series:
+    """Hash float64 feature vectors independently of row IDs and labels."""
 
     return pd.util.hash_pandas_object(
         df[feature_columns].astype("float64"),
@@ -16,7 +23,8 @@ def feature_hashes(df, feature_columns):
     )
 
 
-def main():
+def main() -> None:
+    """Check schemas, labels and row IDs, then report pairwise overlap."""
 
     datasets = {}
 

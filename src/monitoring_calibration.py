@@ -2,21 +2,31 @@
 Validation-only reliability and warning threshold calibration.
 """
 
-import numpy as np
-import pandas as pd
+from typing import TypedDict
 
-from reliability_config import (
+import numpy as np
+from numpy.typing import ArrayLike, NDArray
+from pandas import DataFrame
+
+from src.reliability_config import (
     DEGRADATION_MARGIN,
     WARNING_QUANTILE,
     TARGET_FALSE_WARNING_RATE,
 )
 
 
-# ============================================================
-# BASELINE PERFORMANCE
-# ============================================================
+class WarningCalibration(TypedDict):
+    """A warning cutoff and the validation conditions used to select it."""
 
-def compute_reliability_baseline(baseline_results):
+    threshold: float
+    calibration_method: str
+    single_class_calibration: bool
+
+
+def compute_reliability_baseline(
+    baseline_results: DataFrame,
+) -> dict[str, float | int]:
+    """Return median validation balanced accuracy and FPR, ignoring NaN."""
 
     ba = baseline_results[
         "balanced_accuracy"
@@ -52,10 +62,14 @@ def compute_reliability_baseline(baseline_results):
 # ============================================================
 
 def assign_degradation_labels(
-    results,
-    baseline,
-    margin=DEGRADATION_MARGIN,
-):
+    results: DataFrame,
+    baseline: dict[str, float | int],
+    margin: float = DEGRADATION_MARGIN,
+) -> DataFrame:
+    """Label balanced accuracy drops and FPR increases on a copy of results.
+
+    Losses at the margin count as degraded. Missing metrics stay unlabeled.
+    """
 
     df = results.copy()
 
@@ -89,9 +103,10 @@ def assign_degradation_labels(
 # ============================================================
 
 def prepare_calibration_arrays(
-    scores,
-    degraded,
-):
+    scores: ArrayLike,
+    degraded: ArrayLike,
+) -> tuple[NDArray[np.float64], NDArray[np.int_]]:
+    """Keep finite pairs and reject empty, misaligned or nonbinary labels."""
 
     scores = np.asarray(
         scores,
@@ -134,9 +149,10 @@ def prepare_calibration_arrays(
 # ============================================================
 
 def quantile_fallback(
-    reference_scores,
-    quantile=WARNING_QUANTILE,
-):
+    reference_scores: ArrayLike,
+    quantile: float = WARNING_QUANTILE,
+) -> float:
+    """Return the next float above the quantile of finite reference scores."""
 
     scores = np.asarray(
         reference_scores,
@@ -168,10 +184,14 @@ def quantile_fallback(
 # ============================================================
 
 def calibrate_max_f1(
-    scores,
-    degraded,
-    reference_scores,
-):
+    scores: ArrayLike,
+    degraded: ArrayLike,
+    reference_scores: ArrayLike,
+) -> WarningCalibration:
+    """Maximize warning F1, favoring higher thresholds for near ties.
+
+    With a single calibration class, use the reference quantile instead.
+    """
 
     scores, degraded = (
         prepare_calibration_arrays(
@@ -255,11 +275,15 @@ def calibrate_max_f1(
 # ============================================================
 
 def calibrate_low_fwr(
-    scores,
-    degraded,
-    reference_scores,
-    target_fwr=TARGET_FALSE_WARNING_RATE,
-):
+    scores: ArrayLike,
+    degraded: ArrayLike,
+    reference_scores: ArrayLike,
+    target_fwr: float = TARGET_FALSE_WARNING_RATE,
+) -> WarningCalibration:
+    """Constrain false warnings among non-degraded calibration batches.
+
+    Use the reference quantile only when no non-degraded batches exist.
+    """
 
     if not 0 <= target_fwr < 1:
         raise ValueError("Invalid target FWR.")
@@ -319,10 +343,11 @@ def calibrate_low_fwr(
 # ============================================================
 
 def calibrate_monitor(
-    scores,
-    degraded,
-    reference_scores,
-):
+    scores: ArrayLike,
+    degraded: ArrayLike,
+    reference_scores: ArrayLike,
+) -> dict[str, WarningCalibration]:
+    """Fit both the warning F1 and false warning rate strategies."""
 
     return {
         "max_warning_f1": calibrate_max_f1(

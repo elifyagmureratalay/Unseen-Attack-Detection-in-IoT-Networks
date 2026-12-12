@@ -1,8 +1,12 @@
-"""
-Multi-seed robustness evaluation of reliability monitors.
+"""Vary only test batch sampling with models and calibration held fixed.
 
-Only test batch sampling is varied.
-Models and validation-based calibration artifacts remain frozen.
+On a seed-42 mismatch, save the completed runs under
+results/reliability/metrics/reproducibility_diagnostics/ and deliberately
+raise AssertionError. The recorded run differed in Recon RandomForest
+margin_ks Spearman correlations by up to 0.000103. After confirming this
+specific case, run experiments/finalize_multiseed_results.py to verify
+warning decisions and write the finalized multiseed_*.csv tables.
+A clean run writes the tables directly. Never reuse stale diagnostics.
 """
 
 import sys
@@ -13,10 +17,10 @@ import numpy as np
 import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(ROOT_DIR))
 
-sys.path.insert(0, str(ROOT_DIR / "src"))
-
-from reliability_config import (
+from src.reliability_config import (
     HELD_OUT_FAMILIES,
     MODEL_NAMES,
     RANDOM_SEEDS,
@@ -24,14 +28,14 @@ from reliability_config import (
     RELIABILITY_METRICS_DIR,
 )
 
-from reliability_data import load_reliability_data
+from src.reliability_data import load_reliability_data
 
-from model_aware_monitoring import (
+from experiments.model_aware_monitoring import (
     make_training_reference,
     prepare_batch_shift_scores,
 )
 
-from monitoring_comparison import (
+from experiments.monitoring_comparison import (
     make_test_scenarios,
     load_calibration_artifacts,
     get_frozen_ids_thresholds,
@@ -59,7 +63,8 @@ STATISTICAL_METRICS = [
 ]
 
 
-def summarize_across_seeds(results):
+def summarize_across_seeds(results: pd.DataFrame) -> pd.DataFrame:
+    """Summarize each metric over the seeds where that metric is defined."""
 
     group_columns = [
         "held_out_family",
@@ -133,7 +138,8 @@ def summarize_across_seeds(results):
 # MULTI-SEED EXPERIMENT
 # ============================================================
 
-def main():
+def main() -> None:
+    """Evaluate fixed monitors across seeds and check the primary run."""
 
     (
         frozen_thresholds,

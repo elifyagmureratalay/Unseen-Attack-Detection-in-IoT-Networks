@@ -9,54 +9,56 @@ import sys
 from pathlib import Path
 
 import joblib
-import numpy as np
 import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(ROOT_DIR))
 
-sys.path.insert(0, str(ROOT_DIR / "src"))
-
-from reliability_config import (
+from src.reliability_config import (
     HELD_OUT_FAMILIES,
     MODEL_NAMES,
     RELIABILITY_CALIBRATION_DIR,
 )
 
-from reliability_data import load_reliability_data
+from src.reliability_data import load_reliability_data
+from src.train_models import ModelArtifact
 
-from calibration_batches import (
+from src.batch_generator import TrafficBatch
+from src.calibration_batches import (
     make_baseline_batches,
     make_monitor_calibration_batches,
 )
 
-from model_aware_monitoring import (
+from experiments.model_aware_monitoring import (
     make_training_reference,
     calibrate_feature_monitors,
 )
 
-from attack_prevalence_experiment import (
+from experiments.attack_prevalence_experiment import (
     calibrate_thresholds,
 )
 
-from prediction_monitor import (
+from src.prediction_monitor import (
     extract_prediction_signals,
     compute_prediction_shift,
 )
 
-from hybrid_monitor import (
+from src.hybrid_monitor import (
     fit_hybrid_monitor,
     compute_hybrid_scores,
 )
 
 
 def evaluate_prediction_batches(
-    batches,
-    reference,
-    model_name,
-    artifact,
-    thresholds,
-    split,
-):
+    batches: list[TrafficBatch],
+    reference: pd.DataFrame,
+    model_name: str,
+    artifact: ModelArtifact,
+    thresholds: dict[str, float],
+    split: str,
+) -> pd.DataFrame:
+    """Compare model outputs with the reference under each IDS cutoff."""
 
     rows = []
 
@@ -103,7 +105,8 @@ def evaluate_prediction_batches(
     return pd.DataFrame(rows)
 
 
-def main():
+def main() -> None:
+    """Fit score normalizers and calibrate prediction and hybrid warnings."""
 
     feature_results = pd.read_csv(
         RELIABILITY_CALIBRATION_DIR

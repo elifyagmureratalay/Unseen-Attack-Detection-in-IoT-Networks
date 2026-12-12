@@ -14,14 +14,14 @@ import numpy as np
 import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(ROOT_DIR))
 
-sys.path.insert(0, str(ROOT_DIR / "src"))
-
-from reliability_config import (
+from src.reliability_config import (
     RELIABILITY_METRICS_DIR,
 )
 
-from reliability_evaluation import safe_divide
+from src.reliability_evaluation import safe_divide
 
 
 QUADRANT_NAMES = {
@@ -41,7 +41,8 @@ BASELINE_METHODS = [
 # QUADRANT ASSIGNMENT
 # ============================================================
 
-def assign_quadrants(results):
+def assign_quadrants(results: pd.DataFrame) -> pd.DataFrame:
+    """Classify each batch from its binary degradation and warning labels."""
 
     df = results.copy()
 
@@ -98,9 +99,10 @@ def assign_quadrants(results):
 # ============================================================
 
 def summarize_quadrants(
-    results,
-    scope_columns=None,
-):
+    results: pd.DataFrame,
+    scope_columns: list[str] | None = None,
+) -> pd.DataFrame:
+    """Count each quadrant and compute rates conditional on degradation."""
 
     group_columns = [
         "held_out_family",
@@ -201,7 +203,8 @@ def summarize_quadrants(
 # MAIN
 # ============================================================
 
-def main():
+def main() -> None:
+    """Classify and summarize test batches under each warning policy."""
 
     warnings = pd.read_csv(
         RELIABILITY_METRICS_DIR

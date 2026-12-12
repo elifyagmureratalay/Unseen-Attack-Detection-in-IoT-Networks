@@ -1,1 +1,1 @@
-"""Detection evaluation on held-out attack families."""
+"""Reserved for unseen attack helpers. See experiments/loafo_experiment.py."""

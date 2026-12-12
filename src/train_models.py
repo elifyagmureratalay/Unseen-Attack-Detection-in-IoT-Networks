@@ -1,16 +1,31 @@
-import numpy as np
+"""Model construction, fitting and attack scores for the three IDS models."""
 
+from typing import TypedDict
+
+import numpy as np
+from numpy.typing import ArrayLike
+from pandas import DataFrame
 from sklearn.ensemble import (
     RandomForestClassifier,
     IsolationForest,
 )
-
 from xgboost import XGBClassifier
 
-from config import RANDOM_SEED
+from src.config import RANDOM_SEED
 
 
-def create_models():
+Detector = RandomForestClassifier | XGBClassifier | IsolationForest
+
+
+class ModelArtifact(TypedDict):
+    """Fields required to score traffic in the training feature order."""
+
+    model: Detector
+    features: list[str]
+
+
+def create_models() -> dict[str, Detector]:
+    """Construct unfitted detectors with the shared training seed."""
 
     models = {
         "RandomForest": RandomForestClassifier(
@@ -47,7 +62,13 @@ def create_models():
     return models
 
 
-def fit_model(name, model, X_train, y_train):
+def fit_model(
+    name: str,
+    model: Detector,
+    X_train: DataFrame,
+    y_train: ArrayLike,
+) -> Detector:
+    """Fit the detector, restricting Isolation Forest to benign rows."""
 
     if name == "IsolationForest":
 
@@ -67,7 +88,8 @@ def fit_model(name, model, X_train, y_train):
     return model
 
 
-def get_attack_scores(name, model, X):
+def get_attack_scores(name: str, model: Detector, X: DataFrame) -> np.ndarray:
+    """Return attack probabilities or negated Isolation Forest scores."""
 
     if name == "IsolationForest":
 

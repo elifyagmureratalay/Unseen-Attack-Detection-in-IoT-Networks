@@ -13,10 +13,10 @@ import numpy as np
 import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(ROOT_DIR))
 
-sys.path.insert(0, str(ROOT_DIR / "src"))
-
-from reliability_config import (
+from src.reliability_config import (
     HELD_OUT_FAMILIES,
     MODEL_NAMES,
     ATTACK_PREVALENCE_LEVELS,
@@ -26,18 +26,18 @@ from reliability_config import (
     RELIABILITY_METRICS_DIR,
 )
 
-from reliability_data import load_reliability_data
+from src.reliability_data import load_reliability_data
 
-from batch_generator import make_traffic_batches
+from src.batch_generator import TrafficBatch, make_traffic_batches
 
-from reliability_evaluation import (
+from src.reliability_evaluation import (
     compute_detection_metrics,
     safe_divide,
 )
 
-from train_models import get_attack_scores
+from src.train_models import ModelArtifact, get_attack_scores
 
-from evaluation import (
+from src.evaluation import (
     select_threshold,
     select_fpr_threshold,
 )
@@ -62,10 +62,11 @@ METRIC_COLUMNS = [
 # ============================================================
 
 def calibrate_thresholds(
-    name,
-    artifact,
-    validation,
-):
+    name: str,
+    artifact: ModelArtifact,
+    validation: pd.DataFrame,
+) -> tuple[dict[str, float], np.ndarray]:
+    """Return the two validation cutoffs and the attack scores used to fit them."""
 
     features = artifact["features"]
 
@@ -99,11 +100,12 @@ def calibrate_thresholds(
 # ============================================================
 
 def evaluate_batch(
-    item,
-    name,
-    artifact,
-    thresholds,
-):
+    item: TrafficBatch,
+    name: str,
+    artifact: ModelArtifact,
+    thresholds: dict[str, float],
+) -> list[dict[str, object]]:
+    """Compute detection metrics for each threshold on the same batch."""
 
     batch = item["data"]
 
@@ -148,7 +150,8 @@ def evaluate_batch(
 # AGGREGATED RESULTS
 # ============================================================
 
-def summarize_results(batch_results):
+def summarize_results(batch_results: pd.DataFrame) -> pd.DataFrame:
+    """Report batch means and pooled detection rates for each scenario."""
 
     group_columns = [
         "held_out_family",
@@ -229,7 +232,8 @@ def summarize_results(batch_results):
 # MAIN EXPERIMENT
 # ============================================================
 
-def main():
+def main() -> None:
+    """Evaluate both IDS policies across the six prevalence levels."""
 
     all_results = []
     calibration_results = []

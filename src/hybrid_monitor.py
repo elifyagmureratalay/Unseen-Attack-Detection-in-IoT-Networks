@@ -5,12 +5,24 @@ Normalization parameters are fitted on validation
 scores only and reused during test evaluation.
 """
 
+from typing import TypedDict
+
 import numpy as np
+from numpy.typing import ArrayLike, NDArray
 
-from reliability_config import HYBRID_ALPHA
+from src.reliability_config import HYBRID_ALPHA
 
 
-def fit_percentile_normalizer(scores):
+class HybridMonitor(TypedDict):
+    """Frozen calibration samples and the weight of the feature score."""
+
+    alpha: float
+    weighted_normalizer: NDArray[np.float64]
+    prediction_normalizer: NDArray[np.float64]
+
+
+def fit_percentile_normalizer(scores: ArrayLike) -> NDArray[np.float64]:
+    """Sort a nonempty vector of finite validation scores for later lookup."""
 
     scores = np.asarray(
         scores,
@@ -30,9 +42,10 @@ def fit_percentile_normalizer(scores):
 
 
 def transform_percentile(
-    scores,
-    calibration_scores,
-):
+    scores: ArrayLike,
+    calibration_scores: ArrayLike,
+) -> NDArray[np.float64]:
+    """Find each score's upper percentile in the sorted calibration set."""
 
     scores = np.asarray(
         scores,
@@ -60,10 +73,11 @@ def transform_percentile(
 
 
 def fit_hybrid_monitor(
-    weighted_ks_scores,
-    prediction_ks_scores,
-    alpha=HYBRID_ALPHA,
-):
+    weighted_ks_scores: ArrayLike,
+    prediction_ks_scores: ArrayLike,
+    alpha: float = HYBRID_ALPHA,
+) -> HybridMonitor:
+    """Fit separate empirical distributions and store the feature weight."""
 
     if not 0 <= alpha <= 1:
         raise ValueError("Invalid hybrid alpha.")
@@ -86,10 +100,11 @@ def fit_hybrid_monitor(
 
 
 def compute_hybrid_scores(
-    weighted_ks_scores,
-    prediction_ks_scores,
-    artifact,
-):
+    weighted_ks_scores: ArrayLike,
+    prediction_ks_scores: ArrayLike,
+    artifact: HybridMonitor,
+) -> dict[str, NDArray[np.float64]]:
+    """Return paired score percentiles and their weighted average."""
 
     weighted_normalized = (
         transform_percentile(

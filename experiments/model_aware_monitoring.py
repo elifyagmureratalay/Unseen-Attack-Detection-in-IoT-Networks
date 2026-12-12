@@ -13,10 +13,10 @@ import numpy as np
 import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(ROOT_DIR))
 
-sys.path.insert(0, str(ROOT_DIR / "src"))
-
-from reliability_config import (
+from src.reliability_config import (
     HELD_OUT_FAMILIES,
     MODEL_NAMES,
     PRIMARY_SEED,
@@ -27,39 +27,46 @@ from reliability_config import (
     RELIABILITY_CALIBRATION_DIR,
 )
 
-from reliability_data import load_reliability_data
+from src.reliability_data import load_reliability_data
 
-from calibration_batches import (
+from src.batch_generator import TrafficBatch
+from src.calibration_batches import (
     make_baseline_batches,
     make_monitor_calibration_batches,
 )
 
-from feature_importance import (
+from src.feature_importance import (
     compute_feature_importance,
 )
 
-from reliability_scores import (
+from src.reliability_scores import (
     compute_feature_ks,
     aggregate_shift_scores,
 )
 
-from reliability_evaluation import (
+from src.reliability_evaluation import (
     compute_detection_metrics,
     compute_warning_metrics,
     compute_shift_loss_correlation,
 )
 
-from monitoring_calibration import (
+from src.monitoring_calibration import (
     compute_reliability_baseline,
     assign_degradation_labels,
     calibrate_monitor,
 )
 
-from train_models import get_attack_scores
+from src.train_models import ModelArtifact, get_attack_scores
 
-from attack_prevalence_experiment import (
+from experiments.attack_prevalence_experiment import (
     calibrate_thresholds,
 )
+
+
+class PreparedBatch(TrafficBatch):
+    """A sampled batch with precomputed per-feature shift statistics."""
+
+    feature_scores: pd.Series
 
 
 FEATURE_MONITORING_METHODS = [
@@ -75,9 +82,10 @@ FEATURE_MONITORING_METHODS = [
 # ============================================================
 
 def make_training_reference(
-    train,
-    seed=PRIMARY_SEED,
-):
+    train: pd.DataFrame,
+    seed: int = PRIMARY_SEED,
+) -> pd.DataFrame:
+    """Draw the fixed reference mixture from permitted training rows."""
 
     attack_count = round(
         REFERENCE_SIZE
@@ -113,10 +121,11 @@ def make_training_reference(
 # ============================================================
 
 def prepare_batch_shift_scores(
-    batches,
-    reference,
-    features,
-):
+    batches: list[TrafficBatch],
+    reference: pd.DataFrame,
+    features: list[str],
+) -> list[PreparedBatch]:
+    """Cache one KS statistic per feature and batch for reuse across models."""
 
     prepared = []
 
@@ -141,13 +150,14 @@ def prepare_batch_shift_scores(
 # ============================================================
 
 def evaluate_model_batches(
-    batches,
-    model_name,
-    artifact,
-    thresholds,
-    importance,
-    split,
-):
+    batches: list[PreparedBatch],
+    model_name: str,
+    artifact: ModelArtifact,
+    thresholds: dict[str, float],
+    importance: pd.DataFrame,
+    split: str,
+) -> pd.DataFrame:
+    """Combine model-weighted shifts with detection metrics at each cutoff."""
 
     rows = []
 
@@ -209,12 +219,13 @@ def evaluate_model_batches(
 # ============================================================
 
 def calibrate_feature_monitors(
-    baseline_results,
-    calibration_results,
-    family,
-    model_name,
-    monitoring_methods=None,
-):
+    baseline_results: pd.DataFrame,
+    calibration_results: pd.DataFrame,
+    family: str,
+    model_name: str,
+    monitoring_methods: list[str] | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Label validation losses and fit warning cutoffs for each monitor."""
 
     if monitoring_methods is None:
         monitoring_methods = FEATURE_MONITORING_METHODS
@@ -293,6 +304,8 @@ def calibrate_feature_monitors(
                     reference_scores=reference_scores,
                 )
 
+                # A positive correlation with loss links larger monitor
+                # scores to greater degradation during calibration.
                 correlation = (
                     compute_shift_loss_correlation(
                         scores,
@@ -371,7 +384,8 @@ def calibrate_feature_monitors(
 # MAIN CALIBRATION EXPERIMENT
 # ============================================================
 
-def main():
+def main() -> None:
+    """Estimate importance weights and calibrate the feature monitors."""
 
     RELIABILITY_METRICS_DIR.mkdir(
         parents=True,
