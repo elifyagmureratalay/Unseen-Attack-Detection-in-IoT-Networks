@@ -5,6 +5,9 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 
+# IDE
+/.idea/
+
 # macOS
 .DS_Store
 
@@ -25,3 +28,8 @@ results/metrics/*_predictions.parquet
 # Large reliability experiment outputs
 results/reliability/metrics/reliability_quadrant_batches.csv
 results/reliability/metrics/monitoring_warning_results.csv
+
+# Local agent instructions, internal documentation, and daily logs
+AGENTS.md
+.docs/
+.logs/
