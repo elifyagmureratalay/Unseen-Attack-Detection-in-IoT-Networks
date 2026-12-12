@@ -2,10 +2,10 @@
 
 ## A Comparative Study of Machine Learning Models with Distribution Shift-Based Reliability Monitoring
 
-**Course:** CMP656 – Advanced Computer and Network Security  
+**Course:** CMP656 - Advanced Computer and Network Security<br>
 **Institution:** Hacettepe University  
 **Project Type:** Doctoral Course Research Project  
-**Status:** Completed
+**Status:** Experimental results available
 
 ## 1. Project Overview
 
@@ -57,8 +57,11 @@ detection dataset developed by the Canadian Institute for Cybersecurity.
 | Attack families | 7 |
 | Benign traffic category | 1 |
 
-The experiments use a selected subset of the original CICIoT2023
-dataset rather than the complete dataset.
+The [source inventory](results/metrics/dataset_inventory.csv) describes
+the selected subset. Its VulnerabilityScan file contains 373,351 records.
+Table 3 of the [dataset paper](https://www.mdpi.com/1424-8220/23/13/5941)
+reports 37,382. The reason for the difference is unresolved. Use the
+inventory counts when interpreting this study.
 
 ### Attack Family Distribution
 
@@ -99,7 +102,8 @@ Experiment-specific overlap filtering may reduce these sample counts.
 | XGBoost | Supervised classification | Benign and known attacks |
 | Isolation Forest | Anomaly detection | Benign traffic only |
 
-All decision thresholds are determined using validation data.
+All IDS decision thresholds use labeled validation data, including
+the threshold for Isolation Forest.
 
 ## 5. Experimental Methodology
 
@@ -181,7 +185,7 @@ and model-output distributions can indicate reduced IDS reliability.
 
 ### 7.1 Feature-Based Monitoring
 
-The following Kolmogorov–Smirnov (KS) aggregation methods are
+The following Kolmogorov-Smirnov (KS) aggregation methods are
 compared:
 
 - Legacy Mean KS based on eight predefined features.
@@ -230,8 +234,11 @@ Two warning threshold selection strategies are evaluated:
 - Maximum validation warning F1-score.
 - Validation false warning rate constrained to 5%.
 
-Single-class calibration scenarios are handled using a documented
-reference-quantile fallback.
+The original KS study uses a validation-score 95th percentile if
+calibration labels have only one class. In the extended study, maximum
+warning F1 falls back to the 95th percentile of reference scores when
+either class is absent. FWR calibration uses that fallback only when
+there are no non-degraded batches.
 
 ## 8. Reliability Degradation Analysis
 
@@ -243,7 +250,19 @@ The primary degradation targets are:
 - Balanced accuracy loss.
 - False positive rate increase.
 
-A degradation threshold of 0.05 is used for both targets.
+The original KS study flags a batch as degraded if balanced accuracy
+falls **more than** 0.05 below the validation median. Its Spearman
+correlation compares KS with balanced accuracy, so a negative value
+links larger shifts to poorer performance.
+
+The extended study partitions permitted validation records within
+each source file. The target shares are 40% for IDS threshold selection,
+30% for reference performance and 30% for monitor calibration. A loss
+of **at least** 0.05 from reference balanced accuracy or an increase
+of at least 0.05 in FPR defines degradation for the respective target.
+Spearman correlation now compares monitoring scores with loss, so a
+positive value links larger shifts to greater degradation. Benign-only
+batches contribute to FPR analysis and have undefined balanced accuracy.
 
 The reliability quadrant analysis investigates four possible conditions:
 
@@ -318,9 +337,10 @@ or independently collected datasets.
 |---|---|
 | `data/raw/` | Original CICIoT2023 CSV files |
 | `data/processed/` | Prepared training, validation, and test datasets |
-| `notebooks/` | Exploratory data analysis |
+| `notebooks/` | English walkthrough of the saved dataset and evaluation tables |
 | `src/` | Core experimental and monitoring modules |
 | `experiments/` | Detection and reliability experiment scripts |
+| `tests/` | Synthetic unit tests and validation checks |
 | `models/` | Locally trained model artifacts |
 | `results/metrics/` | Original experimental results |
 | `results/figures/` | Original experimental figures |
@@ -330,33 +350,75 @@ or independently collected datasets.
 
 ## 12. Installation
 
-Create and activate a Python virtual environment:
+Run commands from the repository root. The pinned packages and the
+saved-result checks were tested with Python 3.14.7 on Windows.
+
+On Linux or macOS, create and activate the virtual environment.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-Install the required dependencies:
+On Windows, use PowerShell.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+Install the pinned dependencies in the active environment.
 
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-On macOS, XGBoost may additionally require the OpenMP runtime:
+The dependency export includes [appnope 1.0.0](https://pypi.org/project/appnope/1.0.0/),
+a macOS App Nap utility. The project does not import it directly.
+On macOS, XGBoost may additionally require the OpenMP runtime.
 
 ```bash
 brew install libomp
 ```
 
+### Review the saved results without training
+
+Run the tests and check the available artifacts before preparing any data.
+The scripts also support package execution, for example
+`python -m src.final_validation --skip-gitignored`.
+
+```bash
+python -m pytest -q tests
+python src/final_validation.py --skip-gitignored
+python src/final_reliability_validation.py --skip-gitignored
+```
+
+The flag skips only missing local splits, models or large batch tables.
+Both validators check available files and report any omissions. A partial
+check cannot establish that the raw data or fitted models reproduce the
+saved results. The [exploration notebook](notebooks/01_data_exploration.ipynb)
+reads only saved CSVs.
+
 ## 13. Dataset Preparation
 
-Download the selected CICIoT2023 feature CSV files from the
-official dataset website.
+Obtain the attack-specific feature CSVs from the
+[CICIoT2023 dataset site](https://www.unb.ca/cic/datasets/iotdataset-2023.html).
+For the reported splits, place exactly the 103 files listed in the
+[original inventory](results/metrics/dataset_inventory.csv) under
+`data/raw/`. Preserve the relative paths in `source_file`, original row
+order and contents. For example, the first path is
+`data/raw/Backdoor_Malware/Backdoor_Malware.pcap.csv`.
+The merged, shuffled distribution cannot supply these source identities.
 
-Preserve the original attack-type folder structure under `data/raw/`.
+Preparation and experiment commands write to fixed paths. Save a separate
+copy of the published tables and figures before a reproduction run.
+In particular, the inventory and manifest scripts replace their input
+references for later comparisons.
 
-Run:
+Optionally run `python src/inspect_dataset.py` to inspect column names,
+missing values, infinities and duplicate rows. It replaces the six-file
+`pilot_dataset_summary.csv` with a summary of every raw CSV it finds.
+The following preparation steps do not require the pilot inspection.
 
 ```bash
 python src/dataset_inventory.py
@@ -365,8 +427,10 @@ python src/prepare_dataset.py
 python src/validate_dataset.py
 ```
 
-Reproducing the reported sample counts requires the same source
-CSV files documented in the dataset inventory.
+Compare the regenerated [split manifest](results/metrics/split_manifest.csv)
+with the original, including the start and exclusive end of every block.
+The prepared splits should contain 232,627 training, 77,575 validation and
+77,509 test rows before experiment-specific overlap filtering.
 
 ## 14. Running the Experiments
 
@@ -380,7 +444,10 @@ python experiments/ks_extended_monitoring.py
 python experiments/low_fpr_experiment.py
 ```
 
-Generate figures and validate the original results:
+Generate figures and validate the original results. Strict validation
+checks all 17 Phase 1 CSVs, figures 01 to 07, the three local Parquet
+splits under `data/processed/` and 12 model files under `models/standard/`
+and `models/loafo/`. The raw files are needed upstream for preparation.
 
 ```bash
 python src/plot_results.py
@@ -401,7 +468,32 @@ python experiments/reliability_quadrant_analysis.py
 
 ```bash
 python experiments/multi_seed_experiment.py
+```
+
+If the seed-42 comparison passes, this command writes the final
+`multiseed_*.csv` tables directly. Proceed to paired analysis.
+
+The recorded run followed a recovery path. A mismatch deliberately
+raises `AssertionError` after saving the comparison and completed runs
+under `results/reliability/metrics/reproducibility_diagnostics/`.
+The [four affected rows](results/reliability/metrics/multiseed_numerical_discrepancies.csv)
+are for Recon, Random Forest, `max_f1` and `margin_ks`. The largest
+absolute Spearman difference is approximately 0.000103. Inspect the
+diagnostics from the current run before continuing. Investigate other
+failures separately.
+
+For this specific discrepancy, run the finalizer before paired analysis.
+It checks the repeated results against the original seed-42 warnings
+and writes the finalized tables. Do not use archived diagnostics from a
+previous run.
+
+```bash
 python experiments/finalize_multiseed_results.py
+```
+
+Once the tables are finalized, run the paired comparisons.
+
+```bash
 python experiments/paired_statistical_analysis.py
 ```
 
@@ -412,8 +504,13 @@ python src/plot_reliability_results.py
 python src/final_reliability_validation.py
 ```
 
-The original and extended experiments are maintained separately
-to preserve previously generated results.
+Strict reliability validation requires two local tables under
+`results/reliability/metrics/`. The Phase 2 script
+`monitoring_comparison.py` writes `monitoring_warning_results.csv`,
+which the finalizer also needs. The subsequent
+`reliability_quadrant_analysis.py` writes `reliability_quadrant_batches.csv`.
+Both files are excluded from version control. Recreating them through
+Phase 2 requires the prepared splits and trained LOAFO models.
 
 ## 15. Key Findings
 
@@ -425,6 +522,7 @@ to preserve previously generated results.
 | XGBoost | 86.03% | 95.28% | 90.42% | 44.28% |
 | Isolation Forest | 82.11% | 90.61% | 86.15% | 56.49% |
 
+In the [standard evaluation](results/metrics/standard_detection_results.csv),
 XGBoost achieves the highest standard detection F1-score.
 However, high false positive rates reveal important operational
 reliability limitations.
@@ -436,10 +534,20 @@ reliability limitations.
 - Recon and Web attacks present greater generalization challenges.
 - Isolation Forest demonstrates competitive unseen attack detection
   despite being trained exclusively on benign data.
-- Stricter false positive rate constraints substantially reduce
-  unseen Recon and Web attack recall.
+- With the [5% validation FPR constraint](results/metrics/low_fpr_results.csv),
+  unseen Mirai recall ranges from 99.62% to 99.91%, Recon from 31.22%
+  to 39.78% and Web from 7.44% to 22.07%. Observed test FPR across
+  the 12 evaluations ranges from 7.99% to 11.41%.
 
 ### Reliability Monitoring
+
+For balanced accuracy degradation under the extended 5% validation
+FPR policy, [five-seed results](results/reliability/metrics/multiseed_monitoring_statistics.csv)
+give mean KS a macro warning AUROC of 0.703 and the hybrid 0.604.
+These averages weight the nine family/model contexts equally.
+At the 5% validation FWR target, their macro warning recalls are
+0.009 and 0.000 respectively. The two 5% targets govern different
+decisions, classifying individual records and warning about batches.
 
 - Distribution shift does not consistently correspond to
   detection performance degradation.
@@ -528,5 +636,5 @@ do not require ground-truth labels from incoming traffic batches.
 
 ## 20. Academic Context
 
-This repository was developed as part of CMP656 –
+This repository was developed as part of CMP656 -
 Advanced Computer and Network Security at Hacettepe University.
